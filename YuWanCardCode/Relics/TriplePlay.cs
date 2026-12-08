@@ -38,36 +38,43 @@ public class TriplePlay : YuWanRelicModel
 
     public override int ModifyCardPlayCount(CardModel card, Creature? target, int playCount)
     {
-        if (card.Owner != Owner)
+        // Card previews can query this repeatedly before the card is played.
+        return GetNextCount(card) == 3 ? playCount + 1 : playCount;
+    }
+
+    public override Task BeforeCardPlayed(CardPlay cardPlay)
+    {
+        if (!cardPlay.IsFirstInSeries)
         {
-            return playCount;
+            return Task.CompletedTask;
         }
 
-        var cardType = card.Type;
-        if (cardType == CardType.Status || cardType == CardType.Curse)
+        int nextCount = GetNextCount(cardPlay.Card);
+        if (nextCount == 0)
         {
-            return playCount;
+            return Task.CompletedTask;
         }
 
-        if (_lastCardType == cardType)
-        {
-            _consecutiveCount++;
-        }
-        else
-        {
-            _lastCardType = cardType;
-            _consecutiveCount = 1;
-        }
+        _lastCardType = cardPlay.Card.Type;
+        _consecutiveCount = nextCount == 3 ? 0 : nextCount;
         InvokeDisplayAmountChanged();
 
-        if (_consecutiveCount == 3)
+        if (nextCount == 3)
         {
             Flash();
             AudioUtils.Play("res://YuWanCard/sounds/vfx/33.mp3");
-            _consecutiveCount = 0;
-            return playCount + 1;
         }
 
-        return playCount;
+        return Task.CompletedTask;
+    }
+
+    private int GetNextCount(CardModel card)
+    {
+        if (Owner == null || card.Owner != Owner || card.Type is CardType.Status or CardType.Curse)
+        {
+            return 0;
+        }
+
+        return _lastCardType == card.Type ? _consecutiveCount + 1 : 1;
     }
 }
