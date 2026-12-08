@@ -11,6 +11,8 @@ namespace YuWanCard.Cards;
 [Pool(typeof(RegentCardPool))]
 public class FrostSwordFourteenStates : YuWanCardModel
 {
+    public override CardMultiplayerConstraint MultiplayerConstraint => CardMultiplayerConstraint.MultiplayerOnly;
+
     public override int CanonicalStarCost => 2;
 
     public FrostSwordFourteenStates() : base(
