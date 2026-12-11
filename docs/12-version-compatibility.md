@@ -12,8 +12,10 @@ mods/YuWanCard/
 ├─ yuwan-variants.manifest        ← 变体清单
 ├─ posthog.analytics.local.yaml   ← 本地分析配置
 └─ lib/
-   ├─ 0.107.1/compat-target.txt + YuWanCard.Content.dll
-   └─ 0.110.1/compat-target.txt + YuWanCard.Content.dll
+   ├─ 0.111.1/compat-target.txt + YuWanCard.Content.dll
+   ├─ 0.113.1/compat-target.txt + YuWanCard.Content.dll
+   ├─ 0.114.0/compat-target.txt + YuWanCard.Content.dll
+   └─ 0.115.0/compat-target.txt + YuWanCard.Content.dll
 ```
 
 ### 为什么需要它
@@ -104,11 +106,17 @@ powershell -ExecutionPolicy Bypass -File tools/build-variants.ps1 -ApiRoot F:\st
 | 游戏版本 | 模组变体 | 说明 |
 |----------|----------|------|
 | 0.107.1 | 有（历史兼容变体） | 内容使用 0.107.1 的 Hook 签名，供老版本回退 |
-| 0.110.1 | 有（当前发布） | 已适配 0.110 API：伤害 Hook 增加 `CardPlay` 参数、`BeforeTurnEnd/AfterTurnEnd` → `BeforeSideTurnEnd/AfterSideTurnEnd`、`ModifyCardPlayResultPileTypeAndPosition` → `ModifyCardPlayResultLocation`、移除 `GetResultPileTypeForCardPlay`、`EpochModel.IsArtPlaceholder` 变更 |
+| 0.110.1 | 历史变体 | 伤害 Hook 增加 `CardPlay` 参数，回合结束与出牌去向 Hook 更名 |
+| 0.111.1、0.113.1、0.114.0 | 历史变体 | 打包时保留各版本已编译的内容 DLL |
+| 0.115.0 | 当前 beta 分支编译目标 | 生命损失回调加入 `DamagePreviewTiming`，AutoSlay 选角移到 `ModeScreen.SelectRandomCharacterAsync` |
 
-> 当前宿主游戏为 0.110.1，`min_game_version=0.110.0`。开发循环（`dotnet build`）读取
-> `release_info.json` 自动生成 `lib/0.110.1` 变体；loader 运行时按「compatTarget ≤ 宿主」
-> 挑选变体，0.107.1 变体供 0.108 及更老版本回退。
+在 Steam 的 `public-beta` 分支安装 0.115.0 后，运行 `dotnet build -c Release` 会读取游戏的
+`release_info.json`，生成 `lib/0.115.0` 并更新变体清单。组合发布时沿用兼容旧版的 loader。
+
+0.115.0 的 `GetDamageResults` 同时用于悬停预览、毒伤预览和实际命中。实际命中也会在
+`BeforeDamageReceived` 前后各算一次，两次的 `timing` 都是 `None`。在
+`ModifyHpLostAfterOsty` 或其 `Late` 回调中计算抵扣量，在 `AfterModifyingHpLostAfterOsty`
+中消耗层数或格挡。若只监听命中而不修改伤害，使用 `AfterDamageReceived`。
 
 ---
 

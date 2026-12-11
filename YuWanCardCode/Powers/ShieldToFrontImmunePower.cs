@@ -20,7 +20,7 @@ public class ShieldToFrontImmunePower : YuWanPowerModel
 
     protected override IEnumerable<DynamicVar> CanonicalVars => [new DynamicVar("Turns", 1m)];
 
-    public override decimal ModifyHpLostAfterOstyLate(Creature target, decimal amount, ValueProp props, Creature? dealer, CardModel? cardSource)
+    public override decimal ModifyHpLostAfterOstyLate(Creature target, decimal amount, ValueProp props, Creature? dealer, CardModel? cardSource, DamagePreviewTiming timing)
     {
         if (!CombatManager.Instance.IsInProgress)
         {
@@ -44,8 +44,13 @@ public class ShieldToFrontImmunePower : YuWanPowerModel
 
         if (combatState.CurrentSide != CombatSide.Enemy) return amount;
 
-        Flash();
         return 0m;
+    }
+
+    public override Task AfterModifyingHpLostAfterOsty()
+    {
+        Flash();
+        return Task.CompletedTask;
     }
 
     public override async Task AfterSideTurnEnd(PlayerChoiceContext choiceContext, CombatSide side, IEnumerable<Creature> participants)

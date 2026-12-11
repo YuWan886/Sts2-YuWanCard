@@ -13,7 +13,7 @@ public sealed class IgnisShieldPower : YuWanPowerModel
     public override PowerStackType StackType => PowerStackType.Counter;
     
 
-    public override decimal ModifyHpLostAfterOstyLate(Creature target, decimal amount, ValueProp props, Creature? dealer, CardModel? cardSource)
+    public override decimal ModifyHpLostAfterOstyLate(Creature target, decimal amount, ValueProp props, Creature? dealer, CardModel? cardSource, DamagePreviewTiming timing)
     {
         if (target != Owner || amount <= 0)
         {
@@ -30,7 +30,12 @@ public sealed class IgnisShieldPower : YuWanPowerModel
             return amount;
         }
 
-        Flash();
         return Amount;
+    }
+
+    public override Task AfterModifyingHpLostAfterOsty()
+    {
+        Flash();
+        return Task.CompletedTask;
     }
 }

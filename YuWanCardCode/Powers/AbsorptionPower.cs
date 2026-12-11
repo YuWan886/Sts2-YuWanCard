@@ -17,21 +17,28 @@ public class AbsorptionPower : YuWanPowerModel, IHealthBarOverlaySource
 
     protected override IEnumerable<DynamicVar> CanonicalVars => [new DynamicVar("GuardAmount", 2m)];
 
-    public override decimal ModifyHpLostAfterOsty(Creature target, decimal amount, ValueProp props, Creature? dealer, CardModel? cardSource)
+    // The engine calculates each real hit twice; only the apply callback spends the shield.
+    private int _pendingAbsorption;
+
+    public override decimal ModifyHpLostAfterOsty(Creature target, decimal amount, ValueProp props, Creature? dealer, CardModel? cardSource, DamagePreviewTiming timing)
     {
         if (target != Owner || Amount <= 0 || amount <= 0)
         {
             return amount;
         }
 
-        int absorbed = Math.Min(Amount, (int)decimal.Ceiling(amount));
-        if (absorbed <= 0)
-        {
-            return amount;
-        }
-
-        SetAmount(Amount - absorbed);
+        int absorbed = (int)Math.Min(Amount, decimal.Ceiling(amount));
+        if (timing == DamagePreviewTiming.None)
+            _pendingAbsorption = absorbed;
         return Math.Max(0m, amount - absorbed);
+    }
+
+    public override Task AfterModifyingHpLostAfterOsty()
+    {
+        int absorbed = _pendingAbsorption;
+        _pendingAbsorption = 0;
+        SetAmount(Math.Max(0, Amount - absorbed));
+        return Task.CompletedTask;
     }
 
     public IEnumerable<HealthBarOverlaySegment> GetHealthBarOverlaySegments(HealthBarOverlayContext context)

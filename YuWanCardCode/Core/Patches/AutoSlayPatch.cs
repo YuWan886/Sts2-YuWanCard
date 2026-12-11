@@ -3,6 +3,7 @@ using System.Reflection.Emit;
 using System.Runtime.CompilerServices;
 using HarmonyLib;
 using MegaCrit.Sts2.Core.AutoSlay;
+using MegaCrit.Sts2.Core.AutoSlay.Launchers;
 using MegaCrit.Sts2.Core.Helpers;
 using MegaCrit.Sts2.Core.Multiplayer.Game.Lobby;
 using MegaCrit.Sts2.Core.Nodes;
@@ -52,7 +53,7 @@ public static class AutoSlayAscensionPatch
 }
 
 /// <summary>
-/// Transpiler that replaces the random character selection in PlayMainMenuAsync
+/// Transpiler that replaces the random character selection on the mode screen
 /// with a character chosen via --autoslay-character command line arg.
 /// Falls back to random if the arg is missing or the character isn't found.
 /// </summary>
@@ -64,26 +65,8 @@ public static class AutoSlayCharacterPatch
 
     public static void ApplyPatch(Harmony harmony)
     {
-        var autoSlayerType = typeof(AutoSlayer);
-
-        var asyncMethod = AccessTools.Method(autoSlayerType, "PlayMainMenuAsync");
-        if (asyncMethod == null)
-        {
-            MainFile.Logger.Warn("[AutoSlay] Could not find PlayMainMenuAsync method");
-            return;
-        }
-
-        var stateMachineType = asyncMethod
-            .GetCustomAttribute<AsyncStateMachineAttribute>()?
-            .StateMachineType;
-
-        if (stateMachineType == null)
-        {
-            MainFile.Logger.Warn("[AutoSlay] Could not find state machine type for PlayMainMenuAsync");
-            return;
-        }
-
-        var moveNextMethod = AccessTools.Method(stateMachineType, "MoveNext");
+        var asyncMethod = AccessTools.Method(typeof(ModeScreen), nameof(ModeScreen.SelectRandomCharacterAsync));
+        var moveNextMethod = AccessTools.AsyncMoveNext(asyncMethod);
         if (moveNextMethod == null)
         {
             MainFile.Logger.Warn("[AutoSlay] Could not find MoveNext method in state machine");
@@ -95,7 +78,6 @@ public static class AutoSlayCharacterPatch
         try
         {
             harmony.Patch(moveNextMethod, transpiler: new HarmonyMethod(transpilerMethod));
-            MainFile.Logger.Debug($"[AutoSlay] Applied character select transpiler to {stateMachineType.Name}.MoveNext");
         }
         catch (Exception ex)
         {
@@ -112,17 +94,16 @@ public static class AutoSlayCharacterPatch
             if (!found &&
                 (instruction.opcode == OpCodes.Call || instruction.opcode == OpCodes.Callvirt) &&
                 instruction.operand is MethodInfo methodInfo &&
-                methodInfo.Name == "NextItem" &&
-                methodInfo.DeclaringType == typeof(Rng))
+                methodInfo.Name == nameof(Rng.NextItem) &&
+                methodInfo.DeclaringType == typeof(Rng) &&
+                methodInfo.ReturnType == typeof(NCharacterSelectButton))
             {
                 found = true;
                 MainFile.Logger.Debug("[AutoSlay] Found NextItem call, replacing with SelectAutoSlayCharacter");
-                yield return new CodeInstruction(OpCodes.Call, SelectAutoSlayCharacterMethod);
+                instruction.opcode = OpCodes.Call;
+                instruction.operand = SelectAutoSlayCharacterMethod;
             }
-            else
-            {
-                yield return instruction;
-            }
+            yield return instruction;
         }
 
         if (!found)

@@ -1,4 +1,3 @@
-using YuWanCard.Core.Abstracts;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Entities.Cards;
@@ -15,7 +14,7 @@ using YuWanCard.Utils;
 
 namespace YuWanCard.Powers;
 
-public class PigDefectionPower : YuWanPowerModel
+public class PigDefectionPower : PigBodyguardPower
 {
     private const int AttackDamage = 6;
 
@@ -27,39 +26,10 @@ public class PigDefectionPower : YuWanPowerModel
         new DynamicVar("PigDefectionPower", 1)
     ];
 
-    private decimal _storedBlockToUse = 0m;
-
     public override Task AfterApplied(Creature? applier, CardModel? cardSource)
     {
         SetAttackIntent();
         return Task.CompletedTask;
-    }
-
-    public override Creature ModifyUnblockedDamageTarget(Creature target, decimal _, ValueProp props, Creature? __)
-    {
-        if (target != Owner.PetOwner?.Creature) return target;
-        if (Owner.IsDead) return target;
-        if (!props.IsPoweredAttack()) return target;
-
-        _storedBlockToUse = Owner.Block;
-        return Owner;
-    }
-
-    public override decimal ModifyHpLostAfterOsty(Creature target, decimal amount, ValueProp props, Creature? dealer, CardModel? cardSource)
-    {
-        if (target != Owner) return amount;
-        if (_storedBlockToUse <= 0) return amount;
-
-        decimal blockedAmount = Math.Min(_storedBlockToUse, amount);
-        decimal remainingDamage = amount - blockedAmount;
-
-        if (blockedAmount > 0)
-        {
-            Owner.LoseBlockInternal(blockedAmount);
-            _storedBlockToUse = Math.Max(0, _storedBlockToUse - blockedAmount);
-        }
-
-        return remainingDamage;
     }
 
     public override decimal ModifyDamageMultiplicative(Creature? target, decimal amount, ValueProp props, Creature? dealer, CardModel? cardSource, CardPlay? cardPlay)

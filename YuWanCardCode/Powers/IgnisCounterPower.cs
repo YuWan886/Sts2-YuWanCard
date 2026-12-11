@@ -13,59 +13,27 @@ namespace YuWanCard.Powers;
 
 public sealed class IgnisCounterPower : YuWanPowerModel
 {
-    private sealed class Data
-    {
-        public Creature? Dealer { get; set; }
-    }
-
     public override PowerType Type => PowerType.Buff;
 
     public override PowerStackType StackType => PowerStackType.Counter;
-    
 
-    protected override object InitInternalData()
+    public override async Task AfterDamageReceived(PlayerChoiceContext choiceContext, Creature target, DamageResult result, ValueProp props, Creature? dealer, CardModel? cardSource)
     {
-        return new Data();
-    }
-
-    public override decimal ModifyHpLostAfterOstyLate(Creature target, decimal amount, ValueProp props, Creature? dealer, CardModel? cardSource)
-    {
-        if (target != Owner || amount <= 0)
-        {
-            return amount;
-        }
-
-        if (dealer == null || dealer.Side == Owner.Side || dealer.IsDead)
-        {
-            return amount;
-        }
-
-        var data = GetInternalData<Data>();
-        data.Dealer ??= dealer;
-        return amount;
-    }
-
-    public override async Task AfterModifyingHpLostAfterOsty()
-    {
-        var data = GetInternalData<Data>();
-        if (data.Dealer == null || data.Dealer.IsDead || Owner.IsDead)
+        if (target != Owner || result.UnblockedDamage <= 0 || Owner.IsDead ||
+            dealer == null || dealer.Side == Owner.Side || dealer.IsDead)
         {
             return;
         }
 
-        Creature dealer = data.Dealer;
-        data.Dealer = null;
-
+        int damage = Amount;
         Flash();
-        await DamageCmd.Attack(Amount)
-            .Targeting(dealer)
-            .WithHitFx("vfx/vfx_attack_blunt")
-            .Execute(new ThrowingPlayerChoiceContext());
-        if (dealer.IsAlive)
-        {
-            await CardPileCmd.AddToCombatAndPreview<Burn>(new[] { dealer }, PileType.Discard, 1, null);
-        }
         await PowerCmd.Remove(this);
+        await CreatureCmd.Damage(choiceContext, [new DamageTargetData(dealer) { hitVfx = "vfx/vfx_attack_blunt" }],
+            damage, ValueProp.Move, Owner, null, null);
+        if (dealer.IsAlive && (dealer.Player ?? dealer.PetOwner) != null)
+        {
+            await CardPileCmd.AddToCombatAndPreview<Burn>(dealer, PileType.Discard, 1, null);
+        }
     }
 
     public override async Task AfterSideTurnEnd(PlayerChoiceContext choiceContext, CombatSide side, IEnumerable<Creature> participants)
